@@ -1,13 +1,22 @@
 // Sinusoïdale — integração com o pouOS
 #include "pouos.h"
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
+#include <climits>
+#include <cstring>
+#if defined(__FreeBSD__)
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <fstream>
+#include <climits>
 #include <regex>
 #include <sstream>
+#include <fcntl.h>
 #include <thread>
 #include "nlohmann/json.hpp"
 
@@ -71,18 +80,51 @@ PouStatus pouStatus() {
 
 std::map<std::string, std::string> pouProfil() { return readKv(root() + "/var/db/pou/profil"); }
 
-std::string pouStorageTypeFor(const std::string& path) {
+// dispositivo que monta um caminho, sem passar o caminho por um shell
+static std::string deviceOf(const std::string& path) {
+#if defined(__FreeBSD__)
+    struct statfs fs;
+    if (statfs(path.c_str(), &fs) == 0) return fs.f_mntfromname;
+    return "";
+#else
+    int fd[2];
+    if (pipe(fd) != 0) return "";
+    pid_t pid = fork();
+    if (pid < 0) { close(fd[0]); close(fd[1]); return ""; }
+    if (pid == 0) {
+        dup2(fd[1], 1);
+        int nul = ::open("/dev/null", O_WRONLY);
+        if (nul >= 0) dup2(nul, 2);
+        close(fd[0]); close(fd[1]);
+        execlp("df", "df", "-P", "--", path.c_str(), (char*)nullptr);
+        _exit(127);
+    }
+    close(fd[1]);
+    std::string out;
+    char buf[512];
+    ssize_t r;
+    while ((r = read(fd[0], buf, sizeof buf)) > 0) out.append(buf, (size_t)r);
+    close(fd[0]);
+    int st = 0;
+    waitpid(pid, &st, 0);
+    std::istringstream is(out);
+    std::string line, dev;
+    std::getline(is, line);
+    if (std::getline(is, line)) { std::istringstream ls(line); ls >> dev; }
+    return dev;
+#endif
+}
+
+std::string pouStorageTypeFor(const std::string& pathIn) {
     auto prof = pouProfil();
+    // caminho relativo ou vazio: resolve a partir da pasta atual
+    std::string path = pathIn.empty() ? "." : pathIn;
+    char abs[PATH_MAX];
+    if (realpath(path.c_str(), abs)) path = abs;
     if (prof.empty()) return "";
     std::string dev;
-    std::string cmd = "df -P '" + path + "' 2>/dev/null";
     if (const char* fake = std::getenv("SN_POU_DF")) dev = fake;   // testes
-    else if (FILE* p = popen(cmd.c_str(), "r")) {
-        char buf[512];
-        int ln = 0;
-        while (fgets(buf, sizeof buf, p)) if (++ln == 2) { std::istringstream is(buf); is >> dev; }
-        pclose(p);
-    }
+    else dev = deviceOf(path);
     if (dev.empty()) return "";
     // ZFS: conjunto de dados do sistema (zroot/…, pouOS/…) mora no disco raiz
     if (dev.rfind("/dev/", 0) != 0) return prof["RACINE_TYPE"];
@@ -103,21 +145,36 @@ std::string pouStorageTypeFor(const std::string& path) {
     return name == prof["RACINE_DISQUE"] ? prof["RACINE_TYPE"] : "";
 }
 
-void pouRequestGovernorMode(const std::string& mode) {
+static void runGovernor(const std::string& mode) {
+    pid_t pid = fork();
+    if (pid == 0) {
+        int nul = ::open("/dev/null", O_RDWR);
+        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+        execl("/usr/local/bin/doas", "doas", "-n", "/usr/local/sbin/pou-gouverneur", "mode", mode.c_str(), (char*)nullptr);
+        _exit(127);
+    }
+    if (pid > 0) { int st = 0; waitpid(pid, &st, 0); }
+}
+
+void pouRequestGovernorMode(const std::string& mode, bool wait) {
     if (mode != "auto" && mode != "max" && mode != "eco" && mode != "off") return;
     if (std::getenv("SN_POU_ROOT")) return;   // testes: nunca muda o sistema
-    std::thread([mode] {
-        std::string cmd = "doas -n /usr/local/sbin/pou-gouverneur mode " + mode + " >/dev/null 2>&1";
-        int r = std::system(cmd.c_str());
-        (void)r;
-    }).detach();
+    if (wait) runGovernor(mode);               // ao fechar: o pedido termina antes do processo sair
+    else std::thread([mode] { runGovernor(mode); }).detach();
 }
 
 void pouSignalAudio(bool active) {
     // arquivo por usuário em /tmp; o Governador corrigido (packaging/pouos) o lê como "áudio em uso"
     std::string f = root() + "/tmp/pou-audio-sinusoidale-" + std::to_string(getuid());
-    if (active) { std::ofstream(f) << getpid() << "\n"; }
-    else std::remove(f.c_str());
+    if (!active) { std::remove(f.c_str()); return; }
+    // sem seguir links simbólicos: em /tmp, ninguém pode desviar a escrita para outro arquivo
+    std::remove(f.c_str());
+    int fd = ::open(f.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0644);
+    if (fd < 0) return;
+    std::string pid = std::to_string(getpid()) + "\n";
+    ssize_t w = ::write(fd, pid.data(), pid.size());
+    (void)w;
+    ::close(fd);
 }
 
 }  // namespace sn

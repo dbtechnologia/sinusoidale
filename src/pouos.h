@@ -21,7 +21,7 @@ std::map<std::string, std::string> pouProfil();         // /var/db/pou/profil (p
 // tipo do armazenamento onde fica um caminho: nvme, ssd, hdd, usb, sd, virtuel… ("" se desconhecido)
 std::string pouStorageTypeFor(const std::string& path);
 // pede um modo ao Governador (auto, max, eco, off) via doas, sem senha, em segundo plano
-void pouRequestGovernorMode(const std::string& mode);
+void pouRequestGovernorMode(const std::string& mode, bool wait = false);   // wait: espera terminar (ao fechar)
 // sinaliza ao Governador (versões com a correção do Sinusoïdale) que há áudio profissional em uso
 void pouSignalAudio(bool active);
 

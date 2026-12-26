@@ -1,5 +1,5 @@
 --- a/usr/local/sbin/pou-gouverneur	2026-12-26 12:07:25.774294031 -0300
-+++ b/usr/local/sbin/pou-gouverneur	2026-12-26 12:07:25.787391573 -0300
++++ b/usr/local/sbin/pou-gouverneur	2026-12-26 12:30:13.400144965 -0300
 @@ -34,7 +34,7 @@
  FOCUS_POIDS = {"usb": 1.3, "reseau": 1.0, "disque": 0.9, "calcul": 0.7}
  ARRIERE_PLAN = ("baloo_file", "baloo_file_extractor", "pkg", "freebsd-update", "updatedb", "fc-cache",
@@ -9,7 +9,7 @@
  # Plasma (64 bits) et Xfce (édition Légère, 32 bits) : serveur graphique, gestionnaire de fenêtres, barres, Dock
  INTERACTIF = ("Xorg", "kwin_x11", "plasmashell", "kwin_wayland", "xfwm4", "xfce4-panel", "xfdesktop", "plank",
                "xfce4-session", "lightdm-gtk-greeter", "sddm-greeter", "sddm-greeter-qt6")
-@@ -632,10 +632,25 @@
+@@ -632,10 +632,38 @@
          if t - self.mem_t > 4:
              self.mem, self.mem_t = memoire_lire(), t
          PROC.maj(t)
@@ -20,16 +20,29 @@
  
 +def sinusoidale_actif():
 +    """Sinusoïdale (station audio de pouOS) : il signale « audio en cours » par /tmp/pou-audio-sinusoidale-<uid>
-+    (PID dedans) pendant la lecture et l'enregistrement ; le gouverneur applique alors la latence basse."""
-+    import glob
++    (PID dedans) pendant la lecture et l'enregistrement ; le gouverneur applique alors la latence basse.
++    /tmp est ouvert à tous : seuls les fichiers ordinaires, appartenant à l'uid du nom, petits, ouverts sans
++    bloquer et sans suivre de lien, sont pris en compte (un FIFO ou un lien ne peut pas bloquer le gouverneur)."""
++    import glob, stat as st
 +    for f in glob.glob("/tmp/pou-audio-sinusoidale-*"):
++        suffixe = f.rsplit("-", 1)[-1]
++        if not suffixe.isdigit():
++            continue
++        fd = -1
 +        try:
-+            pid = int(open(f).read().strip() or 0)
++            fd = os.open(f, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0))
++            info = os.fstat(fd)
++            if not st.S_ISREG(info.st_mode) or info.st_uid != int(suffixe) or info.st_size > 32:
++                continue
++            pid = int(os.read(fd, 32).decode("ascii", "ignore").strip() or 0)
 +            if pid > 0:
 +                os.kill(pid, 0)
 +                return True
 +        except (OSError, ValueError):
 +            pass
++        finally:
++            if fd >= 0:
++                os.close(fd)
 +    return False
 +
 +

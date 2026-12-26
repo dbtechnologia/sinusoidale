@@ -76,7 +76,7 @@ void Settings::save() const {
 App::App() : proj_(new Project) {}
 
 App::~App() {
-    leavePouStudio();
+    leavePouStudio(true);
     midi_.closeAll();
     engine_.shutdown();
     settings_.save();
@@ -1732,9 +1732,9 @@ void App::pollPouOS() {
     }
 }
 
-void App::leavePouStudio() {
+void App::leavePouStudio(bool wait) {
     if (!pouStudioOn_) return;
-    if (pouPrevMode_ != "max" && pouPrevMode_ != "off") pouRequestGovernorMode(pouPrevMode_);
+    if (pouPrevMode_ != "max" && pouPrevMode_ != "off") pouRequestGovernorMode(pouPrevMode_, wait);
     pouSignalAudio(false);
     pouStudioOn_ = false;
 }

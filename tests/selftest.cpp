@@ -684,10 +684,14 @@ int main() {
         }
     }
     {   // integração com o pouOS (sistema simulado)
-        CHECK(!pouosDetected() || getenv("SN_POU_ROOT"), "pouOS: fora do pouOS não é detectado");
-        std::string r = "/tmp/sn-pou-root";
-        int rc = std::system(("rm -rf " + r + " && mkdir -p " + r + "/usr/local/etc " + r + "/var/run " + r + "/var/db/pou " + r + "/tmp").c_str());
-        (void)rc;
+        // num pouOS real a detecção é verdadeira; fora dele, deve ser falsa (comparado com o arquivo do sistema)
+        struct stat rs;
+        bool real = stat("/usr/local/etc/pou-release", &rs) == 0;
+        CHECK(pouosDetected() == real, "pouOS: detecção coerente com o sistema");
+        char tmpl[] = "/tmp/sn-pou-XXXXXX";
+        std::string r = mkdtemp(tmpl) ? tmpl : "";
+        CHECK(!r.empty(), "pouOS: pasta temporária própria do teste");
+        for (const char* d : {"/usr", "/usr/local", "/usr/local/etc", "/var", "/var/run", "/var/db", "/var/db/pou", "/tmp"}) mkdir((r + d).c_str(), 0755);
         std::ofstream(r + "/usr/local/etc/pou-release") << "NAME=\"pouOS\"\nVERSION=\"1.0\"\nARCH=\"amd64\"\nFREEBSD=\"15.1-RELEASE\"\n";
         std::ofstream(r + "/var/run/pou-gouverneur.json") << "{\"horodatage\": " << (long)std::time(nullptr)
             << ", \"phase\": \"usage\", \"mode\": \"auto\", \"focus\": \"calcul\", \"pression\": \"haute\", \"audio\": false, \"cpu\": 42.5, \"memoire_libre\": 12.0, \"swap\": 3}";
@@ -705,6 +709,14 @@ int main() {
         setenv("SN_POU_DF", "zroot/home", 1);
         CHECK(pouStorageTypeFor("/home/pou") == "ssd", "pouOS: ZFS no disco do sistema");
         unsetenv("SN_POU_DF");
+        {   // nome de pasta hostil: nada pode ser executado
+            std::string evil = r + "/a'b $(touch " + r + "/invadido)";
+            mkdir(evil.c_str(), 0755);
+            (void)pouStorageTypeFor(evil);
+            struct stat es;
+            CHECK(stat((r + "/invadido").c_str(), &es) != 0, "pouOS: caminho com aspas não executa comandos");
+            rmdir(evil.c_str());
+        }
         pouSignalAudio(true);
         struct stat sb;
         std::string flag = r + "/tmp/pou-audio-sinusoidale-" + std::to_string(getuid());
@@ -712,6 +724,9 @@ int main() {
         pouSignalAudio(false);
         CHECK(stat(flag.c_str(), &sb) != 0, "pouOS: sinal de áudio removido");
         unsetenv("SN_POU_ROOT");
+        // limpa só a pasta que este teste criou
+        for (const char* f : {"/usr/local/etc/pou-release", "/var/run/pou-gouverneur.json", "/var/db/pou/profil"}) std::remove((r + f).c_str());
+        for (const char* d : {"/tmp", "/var/db/pou", "/var/db", "/var/run", "/var", "/usr/local/etc", "/usr/local", "/usr", ""}) rmdir((r + d).c_str());
     }
     {   // presets do usuário
         setenv("XDG_DATA_HOME", "/tmp/sn-preset-test", 1);

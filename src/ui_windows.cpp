@@ -1099,6 +1099,17 @@ void FileDialog::draw() {
 }  // namespace sn
 
 namespace sn {
+// a consulta de armazenamento roda no máximo a cada 5 s ou quando o caminho muda (nunca a cada quadro)
+std::string App::pouStorageCached(const std::string& path) {
+    double now = ImGui::GetTime();
+    if (path != pouStorePath_ || now - pouStoreT_ > 5.0) {
+        pouStorePath_ = path;
+        pouStoreType_ = pouStorageTypeFor(path);
+        pouStoreT_ = now;
+    }
+    return pouStoreType_;
+}
+
 void App::drawPouPanel() {
     ImGui::SeparatorText("pouOS");
     ImGui::TextUnformatted(pouosVersion().c_str());
@@ -1113,7 +1124,7 @@ void App::drawPouPanel() {
     auto prof = pouProfil();
     if (!prof.empty()) {
         std::string where = proj_->path.empty() ? std::string(getenv("HOME") ? getenv("HOME") : "/tmp") : proj_->projectDir();
-        std::string ty = pouStorageTypeFor(where);
+        std::string ty = pouStorageCached(where);
         ImGui::TextDisabled("Máquina: %s núcleos · %s MB de RAM · gráficos %s · projeto em: %s",
                             prof["CPU_COEURS"].c_str(), prof["MEM_MO"].c_str(), prof["GPU_NOM"].empty() ? "?" : prof["GPU_NOM"].c_str(), ty.empty() ? "?" : ty.c_str());
     }

@@ -166,7 +166,8 @@ private:
     void drawDrawbars(Track& t);
     // integração com o pouOS
     void pollPouOS();
-    void leavePouStudio();
+    void leavePouStudio(bool wait = false);
+    std::string pouStorageCached(const std::string& path);
     void drawPouPanel();
     // formato de canal e panorama
     void setChanFormat(Track& t, int fmt);
@@ -322,7 +323,8 @@ private:
     bool pouos_ = false, pouStudioOn_ = false;
     PouStatus pouStatus_;
     std::string pouPrevMode_ = "auto";
-    double pouPoll_ = -10, pouIdleSince_ = 0, pouWarnT_ = -100;
+    double pouPoll_ = -10, pouIdleSince_ = 0, pouWarnT_ = -100, pouStoreT_ = -100;
+    std::string pouStorePath_, pouStoreType_;
     std::string helpText_;
     float swing_ = 0;
     std::vector<float> paramClipboard_;
