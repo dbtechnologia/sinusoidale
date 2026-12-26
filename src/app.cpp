@@ -49,6 +49,7 @@ void Settings::load() {
         countIn = j.value("countIn", true);
         autosave = j.value("autosave", true);
         showWelcome = j.value("showWelcome", true);
+        pouStudio = j.value("pouStudio", true);
         recLatencyMs = j.value("recLatencyMs", -1.0f);
         pdc = j.value("pdc", true);
         inspectorW = j.value("inspectorW", 260.f);
@@ -65,7 +66,7 @@ void Settings::save() const {
     json j{{"backend", audio.backend}, {"outputDevice", audio.outputDevice}, {"inputDevice", audio.inputDevice},
            {"enableInput", audio.enableInput}, {"sampleRate", audio.sampleRate}, {"bufferSize", audio.bufferSize},
            {"uiScale", uiScale}, {"midiDevices", midiDevices}, {"lastDir", lastDir}, {"recent", recent},
-           {"countIn", countIn}, {"autosave", autosave}, {"theme", theme}, {"showWelcome", showWelcome}, {"recLatencyMs", recLatencyMs}, {"pdc", pdc},
+           {"countIn", countIn}, {"autosave", autosave}, {"theme", theme}, {"showWelcome", showWelcome}, {"pouStudio", pouStudio}, {"recLatencyMs", recLatencyMs}, {"pdc", pdc},
            {"inspectorW", inspectorW}, {"browserW", browserW}, {"bottomH", bottomH}};
     std::ofstream f(configDir() + "/settings.json");
     f << j.dump(2);
@@ -75,6 +76,7 @@ void Settings::save() const {
 App::App() : proj_(new Project) {}
 
 App::~App() {
+    leavePouStudio();
     midi_.closeAll();
     engine_.shutdown();
     settings_.save();
@@ -107,6 +109,7 @@ bool App::init(SDL_Window* win) {
     showWelcome_ = settings_.showWelcome;
     engine_.pdcEnabled = settings_.pdc;
     engine_.monitorMode = settings_.monitorMode;
+    pouos_ = pouosDetected();
     lmeter_.reset((int)engine_.sampleRate());
     return true;
 }
@@ -961,6 +964,12 @@ void App::toggleRecord() {
     bool audioArmed = false;
     for (auto& t : proj_->tracks) if (t->arm && t->type == TrackType::Audio) audioArmed = true;
     if (audioArmed && !engine_.hasInput()) setStatus("Nenhuma entrada de áudio ativa: verifique as Preferências.", true);
+    if (pouos_) {   // Flacon/armazenamento: avisa quando a gravação vai para um suporte lento
+        std::string where = proj_->path.empty() ? std::string(getenv("HOME") ? getenv("HOME") : "/tmp") : proj_->projectDir();
+        std::string ty = pouStorageTypeFor(where);
+        if (ty == "usb" || ty == "sd")
+            setStatus(std::string("pouOS: o projeto está em ") + (ty == "usb" ? "um pendrive" : "um cartão SD") + ". Para gravações longas, salve o projeto no disco interno.", true);
+    }
     recAudio_.clear();
     engine_.startRecording(settings_.countIn);
     wasRecording_ = true;
@@ -1234,6 +1243,7 @@ void App::frame() {
     helpText_.clear();
     pollRecording();
     pollRenderJobs();
+    pollPouOS();
     if (ImGui::IsKeyPressed(ImGuiKey_F1, false)) quickHelp_ = !quickHelp_;
     if (!fileDlg_.isOpen()) handleShortcuts();
     handleMusicalTyping();
@@ -1607,6 +1617,23 @@ void App::drawTransport() {
         ImGui::PopStyleColor();
         ImGui::SameLine(0, 12);
     }
+    if (pouos_ && showCpu) {
+        bool studio = pouStudioOn_;
+        ImGui::TextColored(studio ? ImVec4(0.95f, 0.55f, 0.2f, 1) : ImVec4(0.55f, 0.6f, 0.68f, 1), studio ? "pouOS ●" : "pouOS");
+        if (ImGui::IsItemHovered()) {
+            std::string tip = pouosVersion() + "\n";
+            if (pouStatus_.ok) {
+                char b[256];
+                snprintf(b, sizeof b, "Governador: %s · foco %s · CPU %.0f%% · memória livre %.0f%%%s",
+                         pouStatus_.mode.c_str(), pouStatus_.focus.c_str(), pouStatus_.cpu, pouStatus_.memLivre,
+                         pouStatus_.pressao == "normale" ? "" : " · memória sob pressão");
+                tip += b;
+            } else tip += "Governador sem estado recente.";
+            tip += studio ? "\nModo estúdio: potência máxima enquanto toca ou grava." : "\nModo estúdio aguardando (toque ou grave para ativar).";
+            ImGui::SetTooltip("%s", tip.c_str());
+        }
+        ImGui::SameLine(0, 12);
+    }
     ImGui::TextDisabled("Saída");
     ImGui::SameLine();
     float mvW = clampv(p0.x + w - ImGui::GetCursorScreenPos().x - 30 * settings_.uiScale, 50.f, 110.f * settings_.uiScale);
@@ -1675,4 +1702,40 @@ void App::drawAbout() {
     ImGui::End();
 }
 
+}  // namespace sn
+
+// ---------------------------------------------------------------------------
+// pouOS: modo estúdio com o Governador, avisos de memória e de armazenamento
+namespace sn {
+void App::pollPouOS() {
+    if (!pouos_) return;
+    double now = ImGui::GetTime();
+    bool active = engine_.isPlaying() || engine_.isRecording();
+    if (now - pouPoll_ > 2.0) {
+        pouPoll_ = now;
+        pouStatus_ = pouStatus();
+        if (active && pouStatus_.ok && (pouStatus_.pressao == "haute" || pouStatus_.pressao == "critique") && now - pouWarnT_ > 60) {
+            pouWarnT_ = now;
+            setStatus("pouOS: memória sob pressão (o Flacon está segurando). Feche outros programas ou aumente o buffer de áudio nas Preferências.", true);
+        }
+    }
+    if (settings_.pouStudio && active && !pouStudioOn_) {
+        pouPrevMode_ = (pouStatus_.ok && !pouStatus_.mode.empty()) ? pouStatus_.mode : "auto";
+        if (pouPrevMode_ != "max" && pouPrevMode_ != "off") pouRequestGovernorMode("max");
+        pouSignalAudio(true);
+        pouStudioOn_ = true;
+        pouIdleSince_ = now;
+    }
+    if (pouStudioOn_) {
+        if (active) pouIdleSince_ = now;
+        else if (now - pouIdleSince_ > 15.0 || !settings_.pouStudio) leavePouStudio();
+    }
+}
+
+void App::leavePouStudio() {
+    if (!pouStudioOn_) return;
+    if (pouPrevMode_ != "max" && pouPrevMode_ != "off") pouRequestGovernorMode(pouPrevMode_);
+    pouSignalAudio(false);
+    pouStudioOn_ = false;
+}
 }  // namespace sn

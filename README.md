@@ -4,6 +4,12 @@ Estação de trabalho de áudio digital (DAW) livre, escrita em C++17, para **Fr
 
 ## Recursos
 
+### Novidades da versão 1.4.1 (integração com o pouOS)
+- No pouOS, o Sinusoïdale se integra ao **Governador**: no *modo estúdio*, pede a potência máxima enquanto toca ou grava e devolve o modo anterior depois. Também usa o **Flacon** (aviso de pressão de memória), o **armazenamento** (aviso ao gravar em pendrive ou cartão SD) e a **Eau** (ritmo de quadros econômico com renderização por software).
+- Indicador "pouOS" no transporte e painel pouOS nas Preferências.
+- Inclui a correção para o Governador reconhecer o Sinusoïdale como áudio: `share/sinusoidale/pouos/` (veja o LEIA-ME de lá).
+- Laço de desenho econômico (correção de 16/12 do pouOS): parado, o programa não usa CPU.
+
 ### Novidades da versão 1.4
 - **Formatos de canal em todo o programa.** Cada trilha, bus, pilha e a saída podem ser:
   - **Mono:** os canais são somados antes dos efeitos e o pan posiciona a fonte.
@@ -115,7 +121,7 @@ Estação de trabalho de áudio digital (DAW) livre, escrita em C++17, para **Fr
 
 ### Debian / Ubuntu (amd64 ou i386)
 ```sh
-sudo apt install ./sinusoidale_1.4.0_amd64.deb     # ou ./sinusoidale_1.4.0_i386.deb
+sudo apt install ./sinusoidale_1.4.1_amd64.deb     # ou ./sinusoidale_1.4.1_i386.deb
 ```
 Plugins e bancos gratuitos recomendados (aparecem sozinhos nos menus "Plugins VST3/CLAP/LV2/LADSPA" e no navegador):
 ```sh

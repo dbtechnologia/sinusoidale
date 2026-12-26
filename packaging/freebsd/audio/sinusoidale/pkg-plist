@@ -5,3 +5,6 @@ share/mime/packages/sinusoidale.xml
 %%DOCSDIR%%/LICENSE
 %%DOCSDIR%%/README.md
 %%DOCSDIR%%/THIRD_PARTY_LICENSES.md
+%%DATADIR%%/pouos/LEIA-ME.md
+%%DATADIR%%/pouos/aplicar-no-pouos.sh
+%%DATADIR%%/pouos/pou-gouverneur-sinusoidale.patch

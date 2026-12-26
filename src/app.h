@@ -12,6 +12,7 @@
 #include "analysis.h"
 #include "midiin.h"
 #include "project.h"
+#include "pouos.h"
 
 struct SDL_Window;
 
@@ -26,6 +27,7 @@ struct Settings {
     bool countIn = true;
     bool autosave = true;
     bool showWelcome = true;
+    bool pouStudio = true;   // pouOS: Governador em potência máxima enquanto toca ou grava
     float recLatencyMs = -1;   // -1 = automático (estimado pelo dispositivo)
     float inspectorW = 260, browserW = 290, bottomH = 330;   // tamanhos dos painéis (pixels sem escala)
     bool pdc = true;
@@ -162,6 +164,10 @@ private:
     void sliceToPads(Track* t, const std::string& path);
     void drawPadKit(Track& t);
     void drawDrawbars(Track& t);
+    // integração com o pouOS
+    void pollPouOS();
+    void leavePouStudio();
+    void drawPouPanel();
     // formato de canal e panorama
     void setChanFormat(Track& t, int fmt);
     void setEffectChanMode(Effect& e, int mode);
@@ -313,6 +319,10 @@ private:
     int selPad_ = 0;
     // boas-vindas e ajuda
     bool showWelcome_ = false, quickHelp_ = false;
+    bool pouos_ = false, pouStudioOn_ = false;
+    PouStatus pouStatus_;
+    std::string pouPrevMode_ = "auto";
+    double pouPoll_ = -10, pouIdleSince_ = 0, pouWarnT_ = -100;
     std::string helpText_;
     float swing_ = 0;
     std::vector<float> paramClipboard_;

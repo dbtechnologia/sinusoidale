@@ -12,6 +12,11 @@
 #include "vst3_host.h"
 #include "presets.h"
 #include "spatial.h"
+#include "pouos.h"
+#include <ctime>
+#include <fstream>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "fft.h"
 #include <fstream>
 
@@ -677,6 +682,36 @@ int main() {
             float pk = 0; for (size_t i = o.size() - 4800; i < o.size(); ++i) pk = std::max(pk, std::fabs(o[i]));
             CHECK(pk < 0.5f, ("compressor vintage modelo " + std::to_string(m) + ": comprime").c_str());
         }
+    }
+    {   // integração com o pouOS (sistema simulado)
+        CHECK(!pouosDetected() || getenv("SN_POU_ROOT"), "pouOS: fora do pouOS não é detectado");
+        std::string r = "/tmp/sn-pou-root";
+        int rc = std::system(("rm -rf " + r + " && mkdir -p " + r + "/usr/local/etc " + r + "/var/run " + r + "/var/db/pou " + r + "/tmp").c_str());
+        (void)rc;
+        std::ofstream(r + "/usr/local/etc/pou-release") << "NAME=\"pouOS\"\nVERSION=\"1.0\"\nARCH=\"amd64\"\nFREEBSD=\"15.1-RELEASE\"\n";
+        std::ofstream(r + "/var/run/pou-gouverneur.json") << "{\"horodatage\": " << (long)std::time(nullptr)
+            << ", \"phase\": \"usage\", \"mode\": \"auto\", \"focus\": \"calcul\", \"pression\": \"haute\", \"audio\": false, \"cpu\": 42.5, \"memoire_libre\": 12.0, \"swap\": 3}";
+        std::ofstream(r + "/var/db/pou/profil") << "CPU_COEURS=4\nMEM_MO=8192\nRACINE_DISQUE=ada0\nRACINE_TYPE=ssd\nDISQUES=\"ada0:ssd:oui da0:usb:non mmcsd0:sd:non\"\nGPU_NOM=\"Intel HD\"\n";
+        setenv("SN_POU_ROOT", r.c_str(), 1);
+        CHECK(pouosDetected() && pouosVersion() == "pouOS 1.0 (amd64, FreeBSD 15.1-RELEASE)", "pouOS: detectado e versão lida");
+        PouStatus st = pouStatus();
+        CHECK(st.ok && st.mode == "auto" && st.pressao == "haute" && std::fabs(st.cpu - 42.5f) < 0.01f, "pouOS: estado do Governador lido");
+        auto prof = pouProfil();
+        CHECK(prof["MEM_MO"] == "8192" && prof["GPU_NOM"] == "Intel HD", "pouOS: perfil da máquina lido");
+        setenv("SN_POU_DF", "/dev/da0p1", 1);
+        CHECK(pouStorageTypeFor("/media/pen") == "usb", "pouOS: pendrive reconhecido");
+        setenv("SN_POU_DF", "/dev/mmcsd0s1", 1);
+        CHECK(pouStorageTypeFor("/media/sd") == "sd", "pouOS: cartão SD reconhecido");
+        setenv("SN_POU_DF", "zroot/home", 1);
+        CHECK(pouStorageTypeFor("/home/pou") == "ssd", "pouOS: ZFS no disco do sistema");
+        unsetenv("SN_POU_DF");
+        pouSignalAudio(true);
+        struct stat sb;
+        std::string flag = r + "/tmp/pou-audio-sinusoidale-" + std::to_string(getuid());
+        CHECK(stat(flag.c_str(), &sb) == 0, "pouOS: sinal de áudio em uso criado");
+        pouSignalAudio(false);
+        CHECK(stat(flag.c_str(), &sb) != 0, "pouOS: sinal de áudio removido");
+        unsetenv("SN_POU_ROOT");
     }
     {   // presets do usuário
         setenv("XDG_DATA_HOME", "/tmp/sn-preset-test", 1);
