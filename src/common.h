@@ -8,7 +8,7 @@
 #include <vector>
 
 #define SN_APP_NAME "Sinusoïdale"
-#define SN_APP_VERSION "1.4.0"
+#define SN_APP_VERSION "1.4.1"
 
 namespace sn {
 

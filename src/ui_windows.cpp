@@ -812,6 +812,7 @@ void App::drawPreferences() {
                 settings_.save();
             }
         }
+        if (pouos_) drawPouPanel();
         ImGui::SeparatorText("Interface");
         if (ImGui::SliderFloat("Escala", &settings_.uiScale, 0.7f, 2.5f, "%.1fx")) applyTheme();
         const char* themes[] = {"Escuro", "Claro"};
@@ -1095,4 +1096,37 @@ void FileDialog::draw() {
     if (!keep) open_ = false;
 }
 
+}  // namespace sn
+
+namespace sn {
+// a consulta de armazenamento roda no máximo a cada 5 s ou quando o caminho muda (nunca a cada quadro)
+std::string App::pouStorageCached(const std::string& path) {
+    double now = ImGui::GetTime();
+    if (path != pouStorePath_ || now - pouStoreT_ > 5.0) {
+        pouStorePath_ = path;
+        pouStoreType_ = pouStorageTypeFor(path);
+        pouStoreT_ = now;
+    }
+    return pouStoreType_;
+}
+
+void App::drawPouPanel() {
+    ImGui::SeparatorText("pouOS");
+    ImGui::TextUnformatted(pouosVersion().c_str());
+    if (ImGui::Checkbox("Modo estúdio (Governador em potência máxima enquanto toca ou grava)", &settings_.pouStudio)) settings_.save();
+    help("Evita falhas e estalos no áudio: o Governador do pouOS mantém o processador na frequência máxima enquanto o transporte toca ou grava, e volta ao modo anterior 15 s depois de parar.");
+    if (pouStatus_.ok) {
+        ImGui::TextDisabled("Governador: %s · fase %s · foco %s", pouStatus_.mode.c_str(), pouStatus_.phase.c_str(), pouStatus_.focus.c_str());
+        ImGui::TextDisabled("CPU %.0f%% · memória livre %.0f%% · troca (Flacon) %.0f%% · pressão %s", pouStatus_.cpu, pouStatus_.memLivre, pouStatus_.swap, pouStatus_.pressao.c_str());
+        if (!pouStatus_.audio && pouStudioOn_)
+            ImGui::TextColored(ImVec4(0.95f, 0.7f, 0.3f, 1), "Este Governador ainda não reconhece o Sinusoïdale como áudio (latência do kernel não reduzida).");
+    } else ImGui::TextDisabled("Governador sem estado recente (serviço parado?).");
+    auto prof = pouProfil();
+    if (!prof.empty()) {
+        std::string where = proj_->path.empty() ? std::string(getenv("HOME") ? getenv("HOME") : "/tmp") : proj_->projectDir();
+        std::string ty = pouStorageCached(where);
+        ImGui::TextDisabled("Máquina: %s núcleos · %s MB de RAM · gráficos %s · projeto em: %s",
+                            prof["CPU_COEURS"].c_str(), prof["MEM_MO"].c_str(), prof["GPU_NOM"].empty() ? "?" : prof["GPU_NOM"].c_str(), ty.empty() ? "?" : ty.c_str());
+    }
+}
 }  // namespace sn

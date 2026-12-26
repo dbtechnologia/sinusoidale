@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.13)
-project(sinusoidale VERSION 1.4.0 LANGUAGES C CXX)
+project(sinusoidale VERSION 1.4.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,7 +45,7 @@ target_link_libraries(miniaudio PUBLIC Threads::Threads ${CMAKE_DL_LIBS} m)
 add_executable(sinusoidale
   src/main.cpp src/app.cpp src/widgets.cpp src/ui_arrange.cpp src/ui_editors.cpp src/ui_windows.cpp
   src/engine.cpp src/project.cpp src/dsp.cpp src/instruments.cpp src/generators.cpp
-  src/audiofile.cpp src/midifile.cpp src/midiin.cpp src/ladspa_host.cpp src/lv2_host.cpp src/analysis.cpp src/midifx.cpp src/soundbank.cpp src/clap_host.cpp src/presets.cpp src/dsp_pro.cpp src/dsp_pro2.cpp src/instruments_pro.cpp src/spatial.cpp src/vst3_host.cpp
+  src/audiofile.cpp src/midifile.cpp src/midiin.cpp src/ladspa_host.cpp src/lv2_host.cpp src/analysis.cpp src/midifx.cpp src/soundbank.cpp src/clap_host.cpp src/presets.cpp src/dsp_pro.cpp src/dsp_pro2.cpp src/instruments_pro.cpp src/spatial.cpp src/vst3_host.cpp src/pouos.cpp
   third_party/vst3/pluginterfaces/base/funknown.cpp src/ui_extra.cpp src/ui_live.cpp)
 target_include_directories(sinusoidale PRIVATE src third_party third_party/clap third_party/vst3)
 target_link_libraries(sinusoidale PRIVATE imgui miniaudio Threads::Threads ${CMAKE_DL_LIBS})
@@ -66,7 +66,7 @@ endif()
 # Teste do motor sem interface (renderização offline)
 add_executable(sinusoidale-selftest tests/selftest.cpp
   src/engine.cpp src/project.cpp src/dsp.cpp src/instruments.cpp src/generators.cpp
-  src/audiofile.cpp src/midifile.cpp src/ladspa_host.cpp src/lv2_host.cpp src/analysis.cpp src/midifx.cpp src/soundbank.cpp src/clap_host.cpp src/presets.cpp src/dsp_pro.cpp src/dsp_pro2.cpp src/instruments_pro.cpp src/spatial.cpp src/vst3_host.cpp
+  src/audiofile.cpp src/midifile.cpp src/ladspa_host.cpp src/lv2_host.cpp src/analysis.cpp src/midifx.cpp src/soundbank.cpp src/clap_host.cpp src/presets.cpp src/dsp_pro.cpp src/dsp_pro2.cpp src/instruments_pro.cpp src/spatial.cpp src/vst3_host.cpp src/pouos.cpp
   third_party/vst3/pluginterfaces/base/funknown.cpp)
 target_include_directories(sinusoidale-selftest PRIVATE src third_party third_party/clap third_party/vst3)
 target_link_libraries(sinusoidale-selftest PRIVATE miniaudio Threads::Threads ${CMAKE_DL_LIBS})
@@ -86,6 +86,7 @@ endif()
 enable_testing()
 add_test(NAME selftest COMMAND sinusoidale-selftest)
 
+install(DIRECTORY packaging/pouos/ DESTINATION share/sinusoidale/pouos USE_SOURCE_PERMISSIONS)
 install(TARGETS sinusoidale RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/linux/sinusoidale.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/linux/sinusoidale.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
