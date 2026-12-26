@@ -1,0 +1,15 @@
+Sinusoïdale is a free digital audio workstation: multitrack audio and MIDI
+recording, piano roll, score view, step sequencer, live loop grid, virtual
+drummer and session player, time and pitch flex, take comping, assisted
+mastering and a mixer with sends, automation and sidechain.
+
+Instruments: modeled grand piano, 6-operator FM, analog (ladder filter),
+wavetable, additive, granular, string ensemble, tonewheel organ, electric
+piano, physical modeling, vocoder, drum synth, sampler and a SoundFont 2 /
+SFZ player. 33 built-in effects (oversampled where they distort), including
+a 16-line FDN reverb, convolution reverb, vintage and multiband compressors,
+true-peak limiter, tape saturation and a binaural 3D panner. Tracks can be
+mono, dual mono, stereo or binaural. Hosts VST3, CLAP, LV2 and LADSPA plugins.
+Imports and exports WAV, AIFF, CAF, W64, RF64, FLAC, ALAC and Ogg.
+
+Audio through OSS, sndio or audio(4); MIDI through /dev/umidi devices.

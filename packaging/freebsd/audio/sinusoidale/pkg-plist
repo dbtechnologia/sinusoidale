@@ -1,0 +1,7 @@
+bin/sinusoidale
+share/applications/sinusoidale.desktop
+share/icons/hicolor/scalable/apps/sinusoidale.svg
+share/mime/packages/sinusoidale.xml
+%%DOCSDIR%%/LICENSE
+%%DOCSDIR%%/README.md
+%%DOCSDIR%%/THIRD_PARTY_LICENSES.md

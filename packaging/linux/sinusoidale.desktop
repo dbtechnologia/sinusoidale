@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Sinusoïdale
+GenericName=Estação de trabalho de áudio digital
+GenericName[en]=Digital Audio Workstation
+Comment=Grave, componha, edite e mixe música
+Comment[en]=Record, compose, edit and mix music
+Exec=sinusoidale %f
+Icon=sinusoidale
+Terminal=false
+Categories=AudioVideo;Audio;Music;Midi;Recorder;Sequencer;
+MimeType=application/x-sinusoidale-project;audio/midi;audio/x-wav;
+Keywords=DAW;música;áudio;MIDI;gravação;mixer;
+StartupWMClass=sinusoidale
